@@ -14,7 +14,7 @@ pub struct Config {
     pub bump: u8,
 }
 
-/// KYC record, PDA `["identity", wallet]`. Read by the transfer hook on every transfer.
+/// KYC record, PDA `["identity", config, wallet]`. Read by the transfer hook on every transfer.
 #[account]
 #[derive(InitSpace)]
 pub struct Identity {
@@ -46,6 +46,8 @@ pub enum AssetKind {
 #[account]
 #[derive(InitSpace)]
 pub struct Asset {
+    /// The issuer config this asset belongs to.
+    pub config: Pubkey,
     pub kind: AssetKind,
     /// Short code, also the mint seed: "tAAPL", "LAND-L1", "B2-F03".
     #[max_len(16)]

@@ -123,4 +123,15 @@ contract ERC3643Test is Base {
         assertEq(b2.claimableYield(0, alice), 4 * rent);
         // Limitation: a unit is "a sixth of building 2", not "flat 3". See docs.
     }
+
+    function test_land_issuerTreasuryExemptFromCap() public {
+        vm.startPrank(issuer);
+        T3643Token plot = _deploy("Plot 2", "P2SQ", 0, 50);
+        maxBalanceModule.setExempt(address(plot.compliance()), issuer, true);
+        plot.mint(issuer, 100); // treasury holds the whole plot
+        plot.transfer(bob, 50); // a buyer still stops at the cap
+        vm.expectRevert(abi.encodeWithSelector(T3643Token.ComplianceFailed.selector, issuer, bob, 1));
+        plot.transfer(bob, 1);
+        vm.stopPrank();
+    }
 }

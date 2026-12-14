@@ -32,9 +32,20 @@ contract URWA721 is ERC721, AccessControl, IERC7943NonFungible {
         _grantRole(ENFORCER_ROLE, admin);
     }
 
-    function mintParcel(address to, uint256 tokenId, Parcel calldata parcel) external onlyRole(ISSUER_ROLE) {
+    /// @notice Highest parcel id handed out by `createParcel`.
+    uint256 public parcelCount;
+
+    function mintParcel(address to, uint256 tokenId, Parcel calldata parcel) public onlyRole(ISSUER_ROLE) {
         parcels[tokenId] = parcel;
         _safeMint(to, tokenId);
+    }
+
+    /// @notice Mint the next unused parcel id (skipping ids minted explicitly).
+    function createParcel(address to, Parcel calldata parcel) external onlyRole(ISSUER_ROLE) returns (uint256 id) {
+        id = parcelCount + 1;
+        while (_ownerOf(id) != address(0)) ++id;
+        parcelCount = id;
+        mintParcel(to, id, parcel);
     }
 
     // ---------------------------------------------------------------- ERC-7943

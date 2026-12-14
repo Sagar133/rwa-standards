@@ -44,9 +44,10 @@ describe("RWA on Solana: Token-2022 + transfer hook + rent", () => {
 
   const pda = (seeds: (Buffer | Uint8Array)[], program = registry.programId) =>
     PublicKey.findProgramAddressSync(seeds, program)[0];
-  const config = pda([Buffer.from("config")]);
-  const identity = (w: PublicKey) => pda([Buffer.from("identity"), w.toBuffer()]);
-  const mintFor = (code: string) => pda([Buffer.from("mint"), Buffer.from(code)]);
+  const config = pda([Buffer.from("config"), issuer.publicKey.toBuffer()]);
+  const identity = (w: PublicKey) => pda([Buffer.from("identity"), config.toBuffer(), w.toBuffer()]);
+  const mintFor = (code: string) => pda([Buffer.from("mint"), config.toBuffer(), Buffer.from(code)]);
+  const rentVault = pda([Buffer.from("rent-vault"), config.toBuffer()]);
   const assetFor = (mint: PublicKey) => pda([Buffer.from("asset"), mint.toBuffer()]);
   const ata = (mint: PublicKey, owner: PublicKey) =>
     getAssociatedTokenAddressSync(mint, owner, false, TOKEN_2022_PROGRAM_ID);
@@ -66,7 +67,7 @@ describe("RWA on Solana: Token-2022 + transfer hook + rent", () => {
         flat: extra.flat ?? 0,
         monthlyRent: new BN(extra.rent ?? 0),
       })
-      .accountsPartial({ authority: issuer.publicKey, mint, tokenProgram: TOKEN_2022_PROGRAM_ID })
+      .accountsPartial({ authority: issuer.publicKey, config, mint, tokenProgram: TOKEN_2022_PROGRAM_ID })
       .rpc();
     await hook.methods.initializeExtraAccountMetaList().accountsPartial({ payer: issuer.publicKey, mint }).rpc();
     return mint;
@@ -99,7 +100,6 @@ describe("RWA on Solana: Token-2022 + transfer hook + rent", () => {
       await conn.confirmTransaction(sig);
     }
     usdc = await createMint(conn, issuer, issuer.publicKey, null, 6, undefined, undefined, TOKEN_PROGRAM_ID);
-    const rentVault = pda([Buffer.from("rent-vault")]);
     await registry.methods
       .initialize()
       .accountsPartial({ authority: issuer.publicKey, rentMint: usdc, rentVault, rentTokenProgram: TOKEN_PROGRAM_ID })
@@ -179,10 +179,11 @@ describe("RWA on Solana: Token-2022 + transfer hook + rent", () => {
       .payRent(new BN(450e6))
       .accountsPartial({
         payer: tenant.publicKey,
+        config,
         asset: assetFor(mint),
         rentMint: usdc,
         payerRentToken: tenantUsdc,
-        rentVault: pda([Buffer.from("rent-vault")]),
+        rentVault,
         rentTokenProgram: TOKEN_PROGRAM_ID,
       })
       .signers([tenant])
@@ -193,15 +194,48 @@ describe("RWA on Solana: Token-2022 + transfer hook + rent", () => {
       .claimRent()
       .accountsPartial({
         holder: bob.publicKey,
+        config,
         asset: assetFor(mint),
         holderFlatToken: ata(mint, bob.publicKey),
         rentMint: usdc,
         holderRentToken: bobUsdc,
-        rentVault: pda([Buffer.from("rent-vault")]),
+        rentVault,
         rentTokenProgram: TOKEN_PROGRAM_ID,
       })
       .signers([bob])
       .rpc();
     expect(Number((await getAccount(conn, bobUsdc)).amount)).to.eq(450e6);
   });
+
+  it("multi-issuer: a second issuer gets its own registry, investors and tAAPL", async () => {
+    const issuer2 = Keypair.generate();
+    await conn.confirmTransaction(await conn.requestAirdrop(issuer2.publicKey, 5e9));
+    const config2 = pda([Buffer.from("config"), issuer2.publicKey.toBuffer()]);
+    const mint2 = pda([Buffer.from("mint"), config2.toBuffer(), Buffer.from("tAAPL")]);
+    await registry.methods
+      .initialize()
+      .accountsPartial({ authority: issuer2.publicKey, rentMint: usdc, rentTokenProgram: TOKEN_PROGRAM_ID })
+      .signers([issuer2])
+      .rpc();
+    await registry.methods
+      .createAsset({ kind: { stock: {} } as any, code: "tAAPL", decimals: 6, maxSupply: new BN(1e12), sqft: 0, building: 0, flat: 0, monthlyRent: new BN(0) })
+      .accountsPartial({ authority: issuer2.publicKey, config: config2, mint: mint2, tokenProgram: TOKEN_2022_PROGRAM_ID })
+      .signers([issuer2])
+      .rpc();
+    expect(mint2.equals(mintFor("tAAPL"))).to.eq(false);
+
+    // alice is verified with issuer 1 only, so issuer 2 cannot issue to her yet.
+    let failed = false;
+    try {
+      await registry.methods
+        .issue(new BN(1e6))
+        .accountsPartial({ authority: issuer2.publicKey, config: config2, mint: mint2, recipient: alice.publicKey, tokenProgram: TOKEN_2022_PROGRAM_ID })
+        .signers([issuer2])
+        .rpc();
+    } catch {
+      failed = true;
+    }
+    expect(failed).to.eq(true);
+  });
 });
+

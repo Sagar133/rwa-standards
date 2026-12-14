@@ -10,7 +10,35 @@ working code instead of marketing:
 | Storage buildings | 5 buildings, 40 flats (4/6/8/10/12) | each flat is owned; **rent is the yield** (400–600 USDC/month) |
 
 Open **[`docs/index.html`](docs/index.html)** for the tabbed comparison: one tab per standard,
-a Solana tab, and a verdict.
+a Solana tab, a verdict, and the **Studio**.
+
+## Studio: deploy and create your own assets
+
+The **Studio ▸ Build** tab is a working issuer console in the browser (no backend):
+
+- **EVM** (any EIP-6963 wallet, testnets only: Sepolia, Base/Arbitrum/OP Sepolia, Amoy):
+  deploy an identity registry and a test USDC, then create a stock, a land parcel or a storage
+  building under **ERC-7943, ERC-3643, ERC-1400 or ERC-4626 + 7540**. Each asset gets its own
+  console: KYC, transfers, freeze, forced transfer, pause, documents, dividends, rent, vault
+  deposits and async redemptions. Deployed addresses are kept in the browser's storage.
+- **Solana** (Phantom, Solflare, Backpack, or a burner key for devnet/localnet): become an issuer
+  on the shared `rwa_registry` program (each wallet gets its own config PDA), create
+  Token-2022 stocks, land or a building of flat NFTs, and run transfers through the KYC hook,
+  freeze, forced transfer, and rent pay/claim. Assets are read back from chain.
+
+Try it locally against anvil and a test validator with `?local`:
+
+```bash
+anvil &                                              # EVM, uses dev account 0
+cd solana && solana-test-validator --reset \
+  --bpf-program e2RvSkqYoCJSHsog1cec7pSkyVehi8kPmzUuEkjMY62 target/deploy/rwa_registry.so \
+  --bpf-program HvWNepyrrjHK5pmWhyeeVTGsVej7EnteNWvM83HVMMHZ target/deploy/rwa_transfer_hook.so &
+cd ../docs && python3 -m http.server 8765            # open http://127.0.0.1:8765/?local#studio
+```
+
+After changing Solidity, regenerate the browser bytecode with
+`cd evm && forge build && node script/export-artifacts.mjs`. After changing a Solana program,
+copy `solana/target/idl/*.json` to `docs/solana/`.
 
 ```
 evm/      Foundry, Solidity 0.8.30, OpenZeppelin 5.4
@@ -19,13 +47,14 @@ evm/      Foundry, Solidity 0.8.30, OpenZeppelin 5.4
   src/erc3643/   T-REX: T3643Token + ModularCompliance + CountryRestrict / MaxBalance modules
   src/erc1400/   SecurityToken1400: partitions, documents, controller, ERC-1066 codes
   src/erc4626/   BuildingVault: ERC-4626 + ERC-7540 async redemption, rent → share price
-  test/          40 tests, incl. fuzz and a like-for-like gas comparison
+  test/          45 tests, incl. fuzz and a like-for-like gas comparison
+  script/        export-artifacts.mjs: ABI + bytecode for the Studio
 solana/   Anchor 0.31 workspace (Rust)
   programs/rwa_registry/       KYC identities, Token-2022 mint creation, issue, freeze,
                                forced transfer, per-flat rent vault
   programs/rwa_transfer_hook/  Token-2022 transfer hook: both wallets must be verified
   tests/rwa.ts                 end-to-end test against a local validator
-docs/     static comparison UI (no build step)
+docs/     static comparison UI + Studio (no build step)
 ```
 
 ## Run
@@ -92,9 +121,11 @@ assets.
 ## Status and caveats
 
 - EVM: all tests pass (`forge test`).
-- Solana: both programs build, and `anchor test` passes (4 end-to-end tests on a local
+- Solana: both programs build, and `anchor test` passes (5 end-to-end tests on a local
   validator: KYC-gated transfers, land supply cap, freeze + forced transfer through the hook,
-  per-flat rent pay and claim).
+  per-flat rent pay and claim, two issuers side by side).
+- Solana programs are not yet deployed to devnet, so the Studio's Solana side runs on
+  localnet until they are (`anchor deploy --provider.cluster devnet`).
 - Anchor 1.x is out. This project stays on 0.31.1; migrating is a separate step.
 - Educational code: not audited, simplified identity, sample tickers. Not investment or
   legal advice.

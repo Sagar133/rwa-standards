@@ -33,7 +33,7 @@ contract GasCompareTest is Base {
         u721 = new URWA721(registry, issuer);
         u721.mintParcel(alice, 1, URWA721.Parcel(100, "SY", bytes32(0)));
         u1155 = new URWA1155(registry, usdc, issuer, "");
-        u1155.mintBuilding(alice, 1, 1);
+        u1155.createBuilding(alice, "B1", 4, 400e6, 1);
 
         ModularCompliance c = new ModularCompliance(issuer);
         c.addModule(new CountryRestrictModule(registry, issuer));

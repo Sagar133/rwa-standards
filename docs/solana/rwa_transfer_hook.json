@@ -1,0 +1,184 @@
+{
+  "address": "HvWNepyrrjHK5pmWhyeeVTGsVej7EnteNWvM83HVMMHZ",
+  "metadata": {
+    "name": "rwa_transfer_hook",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Token-2022 transfer hook: both sides of every transfer must be KYC-verified in rwa_registry"
+  },
+  "instructions": [
+    {
+      "name": "initialize_extra_account_meta_list",
+      "docs": [
+        "Writes the extra-account list for `mint`. Permissionless: the content is fixed, so",
+        "anyone may pay to create it."
+      ],
+      "discriminator": [
+        92,
+        197,
+        174,
+        197,
+        41,
+        124,
+        19,
+        3
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "extra_account_meta_list",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116,
+                  114,
+                  97,
+                  45,
+                  97,
+                  99,
+                  99,
+                  111,
+                  117,
+                  110,
+                  116,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "transfer_hook",
+      "discriminator": [
+        105,
+        37,
+        101,
+        197,
+        75,
+        251,
+        102,
+        26
+      ],
+      "accounts": [
+        {
+          "name": "source_token"
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "destination_token"
+        },
+        {
+          "name": "owner"
+        },
+        {
+          "name": "extra_account_meta_list",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  116,
+                  114,
+                  97,
+                  45,
+                  97,
+                  99,
+                  99,
+                  111,
+                  117,
+                  110,
+                  116,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "registry_program",
+          "address": "e2RvSkqYoCJSHsog1cec7pSkyVehi8kPmzUuEkjMY62"
+        },
+        {
+          "name": "source_identity"
+        },
+        {
+          "name": "destination_identity"
+        }
+      ],
+      "args": [
+        {
+          "name": "_amount",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotTransferring",
+      "msg": "Hook called outside a Token-2022 transfer"
+    },
+    {
+      "code": 6001,
+      "name": "SenderNotVerified",
+      "msg": "Sender is not KYC-verified or is blocked"
+    },
+    {
+      "code": 6002,
+      "name": "ReceiverNotVerified",
+      "msg": "Receiver is not KYC-verified or is blocked"
+    },
+    {
+      "code": 6003,
+      "name": "NoIssuer",
+      "msg": "Mint has no mint authority, so no issuer"
+    },
+    {
+      "code": 6004,
+      "name": "WrongIdentityAccount",
+      "msg": "Identity account does not match the issuer and wallet"
+    }
+  ]
+}

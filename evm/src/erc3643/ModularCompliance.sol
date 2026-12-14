@@ -105,6 +105,9 @@ contract CountryRestrictModule is IComplianceModule, Ownable {
 ///         fractionalised land parcel, or concentration limits for a fund.
 contract MaxBalanceModule is IComplianceModule, Ownable {
     mapping(address compliance => uint256) public maxBalance;
+    /// @notice Wallets the cap does not apply to, e.g. the issuer's treasury that holds the
+    ///         unsold supply.
+    mapping(address compliance => mapping(address wallet => bool)) public exempt;
 
     constructor(address owner_) Ownable(owner_) {}
 
@@ -116,9 +119,13 @@ contract MaxBalanceModule is IComplianceModule, Ownable {
         maxBalance[compliance] = max;
     }
 
+    function setExempt(address compliance, address wallet, bool value) external onlyOwner {
+        exempt[compliance][wallet] = value;
+    }
+
     function moduleCheck(address, address to, uint256 value, address compliance) external view returns (bool) {
         uint256 max = maxBalance[compliance];
-        if (max == 0 || to == address(0)) return true;
+        if (max == 0 || to == address(0) || exempt[compliance][to]) return true;
         address token = ModularCompliance(compliance).token();
         return IERC20(token).balanceOf(to) + value <= max;
     }

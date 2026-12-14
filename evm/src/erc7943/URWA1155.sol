@@ -12,7 +12,7 @@ import {YieldDistributor} from "../common/YieldDistributor.sol";
 import {Assets} from "../common/Assets.sol";
 
 /// @title URWA1155: storage-building flats under ERC-1155 + ERC-7943
-/// @notice One contract for all 5 buildings. Token id = building * 1000 + flat, so every flat
+/// @notice One contract for any number of buildings. Token id = building * 1000 + flat, so every flat
 ///         keeps its identity (floor, size, tenant) while a whole building is still one
 ///         contract. Each flat is minted with supply 1 (whole ownership); pass a larger
 ///         amount to fractionalize a flat. Rent for a flat is paid with
@@ -35,15 +35,40 @@ contract URWA1155 is ERC1155Supply, AccessControl, YieldDistributor, IERC7943Mul
         _grantRole(ENFORCER_ROLE, admin);
     }
 
-    /// @notice Mint every flat of building `b` to `to`, `unitsPerFlat` units each.
-    function mintBuilding(address to, uint256 b, uint256 unitsPerFlat) external onlyRole(ISSUER_ROLE) {
-        (uint256 flats,) = Assets.building(b);
+    struct Building {
+        string name;
+        uint32 flats;
+        uint256 monthlyRentPerFlat; // in rent-token base units
+    }
+
+    /// @notice Buildings are numbered from 1 in creation order.
+    uint256 public buildingCount;
+    mapping(uint256 => Building) public buildings;
+
+    event BuildingCreated(uint256 indexed building, string name, uint256 flats, uint256 monthlyRentPerFlat);
+
+    error InvalidFlatCount(uint256 flats);
+
+    /// @notice Register a new building and mint each of its flats to `to`, `unitsPerFlat`
+    ///         units each (1 = whole ownership). Flat f of building b has id b * 1000 + f.
+    function createBuilding(
+        address to,
+        string calldata name,
+        uint256 flats,
+        uint256 monthlyRentPerFlat,
+        uint256 unitsPerFlat
+    ) external onlyRole(ISSUER_ROLE) returns (uint256 b) {
+        if (flats == 0 || flats > 999) revert InvalidFlatCount(flats);
+        b = ++buildingCount;
+        // forge-lint: disable-next-line(unsafe-typecast)
+        buildings[b] = Building(name, uint32(flats), monthlyRentPerFlat);
         uint256[] memory ids = new uint256[](flats);
         uint256[] memory amounts = new uint256[](flats);
         for (uint256 f; f < flats; ++f) {
             ids[f] = Assets.flatId(b, f + 1);
             amounts[f] = unitsPerFlat;
         }
+        emit BuildingCreated(b, name, flats, monthlyRentPerFlat);
         _mintBatch(to, ids, amounts, "");
     }
 

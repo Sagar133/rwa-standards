@@ -14,6 +14,10 @@
 //! Rent for each flat is paid in a stablecoin into a program vault and claimed by whoever
 //! holds that flat's NFT (see [`rwa_registry::pay_rent`] / [`rwa_registry::claim_rent`]).
 //!
+//! Multi-issuer: every authority gets its own [`Config`] PDA `["config", authority]`, and
+//! identities, mints and the rent vault are namespaced by that config. Anyone can be an issuer
+//! on a shared deployment without touching anyone else's investors or assets.
+//!
 //! The hook lives in a separate program on purpose: Solana forbids re-entrancy A -> B -> A,
 //! so `forced_transfer` (registry -> Token-2022 -> hook) only works if the hook is not the
 //! registry itself.
@@ -81,6 +85,7 @@ pub mod rwa_registry {
     pub fn create_asset(ctx: Context<CreateAsset>, args: AssetArgs) -> Result<()> {
         args.validate()?;
         let asset = &mut ctx.accounts.asset;
+        asset.config = ctx.accounts.config.key();
         asset.kind = args.kind;
         asset.code = args.code;
         asset.mint = ctx.accounts.mint.key();
@@ -103,7 +108,9 @@ pub mod rwa_registry {
             supply.checked_add(amount).ok_or(RwaError::Overflow)? <= ctx.accounts.asset.max_supply,
             RwaError::ExceedsMaxSupply
         );
-        let seeds: &[&[&[u8]]] = &[&[CONFIG_SEED, &[ctx.accounts.config.bump]]];
+        let authority = ctx.accounts.config.authority;
+        let bump = [ctx.accounts.config.bump];
+        let seeds: &[&[&[u8]]] = &[&[CONFIG_SEED, authority.as_ref(), &bump]];
         token_interface::mint_to(
             CpiContext::new_with_signer(
                 ctx.accounts.token_program.to_account_info(),
@@ -122,7 +129,9 @@ pub mod rwa_registry {
 
     /// Freeze or thaw one holder's token account for one asset.
     pub fn set_frozen(ctx: Context<SetFrozen>, frozen: bool) -> Result<()> {
-        let seeds: &[&[&[u8]]] = &[&[CONFIG_SEED, &[ctx.accounts.config.bump]]];
+        let authority = ctx.accounts.config.authority;
+        let bump = [ctx.accounts.config.bump];
+        let seeds: &[&[&[u8]]] = &[&[CONFIG_SEED, authority.as_ref(), &bump]];
         let program = ctx.accounts.token_program.to_account_info();
         if frozen {
             token_interface::freeze_account(CpiContext::new_with_signer(
@@ -151,13 +160,15 @@ pub mod rwa_registry {
     /// source first if needed. The hook still runs and still requires a verified receiver.
     ///
     /// `remaining_accounts` = the hook's extra accounts, in order: extra-account-meta list,
-    /// hook program, registry program, source identity, destination identity, config.
+    /// hook program, registry program, source identity, destination identity.
     /// `@solana/spl-token`'s `addExtraAccountMetasForExecute` resolves them client-side.
     pub fn forced_transfer<'info>(
         ctx: Context<'_, '_, 'info, 'info, ForcedTransfer<'info>>,
         amount: u64,
     ) -> Result<()> {
-        let seeds: &[&[&[u8]]] = &[&[CONFIG_SEED, &[ctx.accounts.config.bump]]];
+        let authority = ctx.accounts.config.authority;
+        let bump = [ctx.accounts.config.bump];
+        let seeds: &[&[&[u8]]] = &[&[CONFIG_SEED, authority.as_ref(), &bump]];
         if ctx.accounts.from_token.is_frozen() {
             token_interface::thaw_account(CpiContext::new_with_signer(
                 ctx.accounts.token_program.to_account_info(),
@@ -240,7 +251,9 @@ pub mod rwa_registry {
         require!(amount > 0, RwaError::NothingToClaim);
         ctx.accounts.asset.rent_unclaimed = 0;
 
-        let seeds: &[&[&[u8]]] = &[&[CONFIG_SEED, &[ctx.accounts.config.bump]]];
+        let authority = ctx.accounts.config.authority;
+        let bump = [ctx.accounts.config.bump];
+        let seeds: &[&[&[u8]]] = &[&[CONFIG_SEED, authority.as_ref(), &bump]];
         token_interface::transfer_checked(
             CpiContext::new_with_signer(
                 ctx.accounts.rent_token_program.to_account_info(),
@@ -266,13 +279,19 @@ pub mod rwa_registry {
 pub struct Initialize<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
-    #[account(init, payer = authority, space = 8 + Config::INIT_SPACE, seeds = [CONFIG_SEED], bump)]
+    #[account(
+        init,
+        payer = authority,
+        space = 8 + Config::INIT_SPACE,
+        seeds = [CONFIG_SEED, authority.key().as_ref()],
+        bump,
+    )]
     pub config: Account<'info, Config>,
     pub rent_mint: InterfaceAccount<'info, Mint>,
     #[account(
         init,
         payer = authority,
-        seeds = [RENT_VAULT_SEED],
+        seeds = [RENT_VAULT_SEED, config.key().as_ref()],
         bump,
         token::mint = rent_mint,
         token::authority = config,
@@ -288,13 +307,13 @@ pub struct Initialize<'info> {
 pub struct RegisterInvestor<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
-    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = authority)]
+    #[account(seeds = [CONFIG_SEED, authority.key().as_ref()], bump = config.bump, has_one = authority)]
     pub config: Account<'info, Config>,
     #[account(
         init_if_needed,
         payer = authority,
         space = 8 + Identity::INIT_SPACE,
-        seeds = [IDENTITY_SEED, wallet.as_ref()],
+        seeds = [IDENTITY_SEED, config.key().as_ref(), wallet.as_ref()],
         bump,
     )]
     pub identity: Account<'info, Identity>,
@@ -304,9 +323,9 @@ pub struct RegisterInvestor<'info> {
 #[derive(Accounts)]
 pub struct SetBlocked<'info> {
     pub authority: Signer<'info>,
-    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = authority)]
+    #[account(seeds = [CONFIG_SEED, authority.key().as_ref()], bump = config.bump, has_one = authority)]
     pub config: Account<'info, Config>,
-    #[account(mut, seeds = [IDENTITY_SEED, identity.wallet.as_ref()], bump = identity.bump)]
+    #[account(mut, seeds = [IDENTITY_SEED, config.key().as_ref(), identity.wallet.as_ref()], bump = identity.bump)]
     pub identity: Account<'info, Identity>,
 }
 
@@ -315,12 +334,12 @@ pub struct SetBlocked<'info> {
 pub struct CreateAsset<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
-    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = authority)]
+    #[account(seeds = [CONFIG_SEED, authority.key().as_ref()], bump = config.bump, has_one = authority)]
     pub config: Box<Account<'info, Config>>,
     #[account(
         init,
         payer = authority,
-        seeds = [MINT_SEED, args.code.as_bytes()],
+        seeds = [MINT_SEED, config.key().as_ref(), args.code.as_bytes()],
         bump,
         mint::decimals = args.decimals,
         mint::authority = config,
@@ -348,15 +367,18 @@ pub struct CreateAsset<'info> {
 pub struct Issue<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
-    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = authority)]
+    #[account(seeds = [CONFIG_SEED, authority.key().as_ref()], bump = config.bump, has_one = authority)]
     pub config: Box<Account<'info, Config>>,
-    #[account(seeds = [ASSET_SEED, mint.key().as_ref()], bump = asset.bump, has_one = mint)]
+    #[account(seeds = [ASSET_SEED, mint.key().as_ref()], bump = asset.bump, has_one = mint, has_one = config)]
     pub asset: Box<Account<'info, Asset>>,
     #[account(mut)]
     pub mint: Box<InterfaceAccount<'info, Mint>>,
     /// CHECK: any wallet; it must have a verified identity, checked below.
     pub recipient: UncheckedAccount<'info>,
-    #[account(seeds = [IDENTITY_SEED, recipient.key().as_ref()], bump = recipient_identity.bump)]
+    #[account(
+        seeds = [IDENTITY_SEED, config.key().as_ref(), recipient.key().as_ref()],
+        bump = recipient_identity.bump,
+    )]
     pub recipient_identity: Box<Account<'info, Identity>>,
     #[account(
         init_if_needed,
@@ -375,7 +397,7 @@ pub struct Issue<'info> {
 #[derive(Accounts)]
 pub struct SetFrozen<'info> {
     pub authority: Signer<'info>,
-    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = authority)]
+    #[account(seeds = [CONFIG_SEED, authority.key().as_ref()], bump = config.bump, has_one = authority)]
     pub config: Account<'info, Config>,
     pub mint: InterfaceAccount<'info, Mint>,
     #[account(mut, token::mint = mint, token::token_program = token_program)]
@@ -387,7 +409,7 @@ pub struct SetFrozen<'info> {
 #[derive(Accounts)]
 pub struct ForcedTransfer<'info> {
     pub authority: Signer<'info>,
-    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = authority)]
+    #[account(seeds = [CONFIG_SEED, authority.key().as_ref()], bump = config.bump, has_one = authority)]
     pub config: Box<Account<'info, Config>>,
     pub mint: Box<InterfaceAccount<'info, Mint>>,
     #[account(mut, token::mint = mint, token::token_program = token_program)]
@@ -401,9 +423,9 @@ pub struct ForcedTransfer<'info> {
 #[derive(Accounts)]
 pub struct PayRent<'info> {
     pub payer: Signer<'info>,
-    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
+    #[account(seeds = [CONFIG_SEED, config.authority.as_ref()], bump = config.bump)]
     pub config: Box<Account<'info, Config>>,
-    #[account(mut, seeds = [ASSET_SEED, asset.mint.as_ref()], bump = asset.bump)]
+    #[account(mut, seeds = [ASSET_SEED, asset.mint.as_ref()], bump = asset.bump, has_one = config)]
     pub asset: Box<Account<'info, Asset>>,
     #[account(address = config.rent_mint)]
     pub rent_mint: Box<InterfaceAccount<'info, Mint>>,
@@ -417,11 +439,14 @@ pub struct PayRent<'info> {
 #[derive(Accounts)]
 pub struct ClaimRent<'info> {
     pub holder: Signer<'info>,
-    #[account(seeds = [IDENTITY_SEED, holder.key().as_ref()], bump = holder_identity.bump)]
-    pub holder_identity: Box<Account<'info, Identity>>,
-    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
+    #[account(seeds = [CONFIG_SEED, config.authority.as_ref()], bump = config.bump)]
     pub config: Box<Account<'info, Config>>,
-    #[account(mut, seeds = [ASSET_SEED, asset.mint.as_ref()], bump = asset.bump)]
+    #[account(
+        seeds = [IDENTITY_SEED, config.key().as_ref(), holder.key().as_ref()],
+        bump = holder_identity.bump,
+    )]
+    pub holder_identity: Box<Account<'info, Identity>>,
+    #[account(mut, seeds = [ASSET_SEED, asset.mint.as_ref()], bump = asset.bump, has_one = config)]
     pub asset: Box<Account<'info, Asset>>,
     #[account(
         constraint = holder_flat_token.mint == asset.mint @ RwaError::WrongFlat,

@@ -25,7 +25,8 @@ contract ERC7943Test is Base {
         land.mintParcel(alice, 1, URWA721.Parcel({sqft: 100, surveyNumber: "SY-42/1A", deedHash: keccak256("deed")}));
         flats = new URWA1155(registry, usdc, issuer, "ipfs://flats/{id}.json");
         for (uint256 b = 1; b <= Assets.BUILDING_COUNT; ++b) {
-            flats.mintBuilding(alice, b, 1);
+            (uint256 n, uint256 rent) = Assets.building(b);
+            flats.createBuilding(alice, "Storage building", n, rent, 1);
         }
         vm.stopPrank();
     }

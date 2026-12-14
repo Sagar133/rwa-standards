@@ -70,6 +70,35 @@
   .flow .arrow { align-self: center; color: var(--muted); }
   .kpi { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
   footer { color: var(--muted); font-size: 13px; margin-top: 40px; }
+  .studio-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 6px 0 14px; }
+  .studio-switch button { border: 0; background: var(--panel); color: var(--muted); font: inherit; font-weight: 600; padding: 7px 16px; cursor: pointer; }
+  .studio-switch button.on { background: var(--accent); color: #fff; }
+  .step { display: flex; gap: 10px; align-items: baseline; margin: 0 0 8px; }
+  .step .n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 12px; display: inline-grid; place-items: center; }
+  .btn { font: inherit; font-weight: 600; font-size: 14px; padding: 7px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:disabled { opacity: .5; cursor: progress; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  input, select { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; min-width: 0; }
+  input:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 0; }
+  dl.facts dt { color: var(--muted); }
+  dl.facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .assets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .asset-chip { text-align: left; font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 8px 12px; cursor: pointer; display: flex; flex-direction: column; }
+  .asset-chip span { font-size: 12px; color: var(--muted); }
+  .asset-chip.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  details.act { border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; background: var(--panel); }
+  details.act summary { cursor: pointer; padding: 8px 12px; font-weight: 600; }
+  .act-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; padding: 0 12px 12px; align-items: end; }
+  ul.log { list-style: none; padding: 0; margin: 0; max-height: 280px; overflow: auto; font-size: 13px; font-family: var(--mono); }
+  ul.log li { padding: 4px 0; border-bottom: 1px dashed var(--line); word-break: break-word; }
+  ul.log li.ok { color: var(--good); }
+  ul.log li.err { color: var(--bad); }
+  .warn-note { font-size: 13px; color: var(--warn); }
 </style>
 </head>
 <body>
@@ -263,6 +292,59 @@ const TABS = [
   <div class="callout">The hook is a <b>separate program</b> on purpose. Solana allows a program to call itself directly, but not to be called back through another program (A → B → A). An enforcement transfer goes registry → Token-2022 → hook, which only works because the hook and registry are different programs.</div>
 `},
 
+{ id: "studio", label: "Studio ▸ Build", html: () => `
+  <h2>Studio: deploy contracts and create your own assets</h2>
+  <p>Everything on the other tabs, live. Connect a wallet, deploy the shared contracts, then tokenize your own stock, land or building under any standard and run it: KYC, transfers, freezes, forced transfers, rent and dividends. <b>Testnets only.</b> The contracts are unaudited demo code.</p>
+  <div class="studio-switch" role="group" aria-label="Chain">
+    <button data-chain="evm" class="on">EVM (Sepolia / L2 testnets / anvil)</button><button data-chain="sol">Solana (devnet / localnet)</button>
+  </div>
+
+  <div id="evm-studio" class="grid" style="gap:14px">
+    <div class="card">
+      <div class="step"><span class="n">1</span><b>Connect</b></div>
+      <div class="row"><button class="btn primary" id="evm-connect">Connect wallet</button><span id="evm-account" class="muted">Not connected</span></div>
+      <div class="row" id="evm-wallets" style="margin-top:8px"></div>
+      <p class="muted" id="evm-mode" style="margin:8px 0 0">Supported: Sepolia, Base / Arbitrum / OP Sepolia, Polygon Amoy and local anvil. You need testnet ETH for gas.</p>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="n">2</span><b>Set up shared infrastructure</b> <span class="muted">(once per chain, saved in this browser)</span></div>
+      <table>
+        <tr><td>Identity registry (KYC)</td><td id="evm-registry">–</td><td><button class="btn" id="evm-deploy-registry">Deploy + verify me</button></td></tr>
+        <tr><td>Settlement stablecoin (tUSDC)</td><td id="evm-usdc">–</td><td class="row"><button class="btn" id="evm-deploy-usdc">Deploy TestUSDC</button><button class="btn" id="evm-faucet">Get 10,000</button> <span id="evm-usdc-bal" class="muted"></span></td></tr>
+      </table>
+      <ul id="evm-shared" style="margin-top:10px"></ul>
+      <details style="margin-top:10px"><summary><b>Investors</b>: register wallets for KYC, block, check</summary><div id="evm-investors"></div></details>
+      <div class="row" style="margin-top:8px"><button class="btn" id="evm-forget">Forget saved contracts</button></div>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="n">3</span><b>Create an asset</b></div>
+      <div class="form">
+        <label>Standard<select id="c-standard"></select></label>
+        <label>Asset type<select id="c-kind"></select></label>
+      </div>
+      <div class="form" id="c-fields"></div>
+      <p class="muted" id="c-note"></p>
+      <button class="btn primary" id="c-create">Create asset</button>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="n">4</span><b>My assets</b> <span class="muted">(created from this browser)</span></div>
+      <div class="assets" id="evm-assets"></div>
+      <div id="evm-manage" hidden style="margin-top:14px">
+        <h3 id="m-title" style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:16px"></h3>
+        <dl class="facts" id="m-facts"></dl>
+        <div id="m-actions" style="margin-top:12px"></div>
+      </div>
+    </div>
+
+    <div class="card"><b>Activity</b><ul class="log" id="evm-log"></ul></div>
+  </div>
+
+  <div id="sol-studio" hidden class="grid" style="gap:14px"></div>
+`},
+
 { id: "verdict", label: "Verdict", html: () => `
   <h2>Which standard to use</h2>
   <h3>Fit per asset</h3>
@@ -301,7 +383,7 @@ const nav = document.getElementById("tabs");
 const panels = document.getElementById("panels");
 TABS.forEach((t, i) => {
   if (t.id === "solana") nav.insertAdjacentHTML("beforeend", '<span class="sep"></span>');
-  if (t.id === "verdict") nav.insertAdjacentHTML("beforeend", '<span class="sep"></span>');
+  if (t.id === "studio") nav.insertAdjacentHTML("beforeend", '<span class="sep"></span>');
   nav.insertAdjacentHTML("beforeend",
     `<button role="tab" id="tab-${t.id}" aria-controls="p-${t.id}" data-id="${t.id}">${t.label}</button>`);
   panels.insertAdjacentHTML("beforeend",
@@ -326,8 +408,15 @@ nav.addEventListener("keydown", e => {
   const n = btns[(i + (e.key === "ArrowRight" ? 1 : btns.length - 1)) % btns.length];
   n.focus(); n.click();
 });
+document.querySelectorAll(".studio-switch button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".studio-switch button").forEach(x => x.classList.toggle("on", x === b));
+  document.getElementById("evm-studio").hidden = b.dataset.chain !== "evm";
+  document.getElementById("sol-studio").hidden = b.dataset.chain !== "sol";
+});
 window.addEventListener("hashchange", () => show(location.hash.slice(1)));
 show(location.hash.slice(1));
 </script>
+<script type="module" src="studio.js"></script>
+<script type="module" src="solana-studio.js"></script>
 </body>
 </html>
