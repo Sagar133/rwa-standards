@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RWA Tokenization Standards: stocks, land and rented flats</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1b1d21; --muted: #5d636e; --line: #e3e4e8;
+    --accent: #2f5bd3; --accent-soft: #e8eefc; --good: #1f7a4d; --good-soft: #e3f4ea;
+    --warn: #9a6200; --warn-soft: #fbf0d9; --bad: #b42e2e; --bad-soft: #fbe6e6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111316; --panel: #1a1d22; --ink: #e8e9ec; --muted: #9aa1ad; --line: #2c3038;
+      --accent: #7ea1ff; --accent-soft: #1d2740; --good: #5cc98f; --good-soft: #14291e;
+      --warn: #e2b04f; --warn-soft: #2d2412; --bad: #ef7d7d; --bad-soft: #2f1717;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 28px 24px 0; max-width: 1120px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  nav button {
+    border: 0; background: none; color: var(--muted); font: inherit; font-weight: 550; padding: 10px 14px;
+    border-bottom: 2px solid transparent; cursor: pointer; margin-bottom: -1px;
+  }
+  nav button:hover { color: var(--ink); }
+  nav button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  nav .sep { width: 1px; background: var(--line); margin: 8px 6px; }
+  main { max-width: 1120px; margin: 0 auto; padding: 22px 24px 60px; }
+  section[role="tabpanel"] { display: none; }
+  section[role="tabpanel"].active { display: block; }
+  h2 { font-size: 20px; margin: 0 0 6px; }
+  h3 { font-size: 15px; margin: 26px 0 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  p { margin: 0 0 12px; max-width: 78ch; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .grid { display: grid; gap: 12px; }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
+  .b-final { background: var(--good-soft); color: var(--good); }
+  .b-draft { background: var(--warn-soft); color: var(--warn); }
+  .b-impl { background: var(--accent-soft); color: var(--accent); }
+  .b-doc { background: var(--line); color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--bg); }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font-family: var(--mono); font-size: 13px; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  .pros li::marker { content: "+  "; color: var(--good); font-weight: 700; }
+  .cons li::marker { content: "–  "; color: var(--bad); font-weight: 700; }
+  .fit { font-weight: 650; white-space: nowrap; }
+  .fit-5, .fit-4 { color: var(--good); }
+  .fit-3 { color: var(--warn); }
+  .fit-2, .fit-1 { color: var(--bad); }
+  .bar { height: 8px; border-radius: 4px; background: var(--accent); }
+  .barwrap { background: var(--line); border-radius: 4px; width: 100%; }
+  .callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+  .callout.good { border-color: var(--good); background: var(--good-soft); }
+  .muted { color: var(--muted); }
+  .flow { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .flow .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; flex: 1 1 160px; }
+  .flow .arrow { align-self: center; color: var(--muted); }
+  .kpi { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tokenizing real-world assets: the standards, compared</h1>
+  <p class="sub">One portfolio (5 stocks, a 100 sqft land plot and 5 storage buildings whose flats earn rent), implemented under four EVM standards and on Solana.</p>
+  <nav role="tablist" id="tabs"></nav>
+</header>
+<main id="panels"></main>
+
+<script>
+// ------------------------------------------------------------------ data
+const FIT = n => `<span class="fit fit-${n}">${"●".repeat(n)}${"○".repeat(5 - n)}</span>`;
+
+// Gas for one compliant transfer to a fresh holder, cold storage, from evm/test/GasCompare.t.sol.
+const GAS = [
+  ["ERC-4626 share (building)", 68168, "KYC gate only; yield is in the share price"],
+  ["ERC-20 + ERC-7943 (stock)", 80272, "includes dividend accumulator"],
+  ["ERC-721 + ERC-7943 (land)", 81067, ""],
+  ["ERC-1155 + ERC-7943 (flat)", 86894, "includes rent accumulator"],
+  ["ERC-3643, 2 modules (stock)", 111961, "registry + 2 compliance modules"],
+  ["ERC-1400 by partition (stock)", 173794, "partition bookkeeping + events"],
+];
+
+const PORTFOLIO = `
+<div class="grid g3">
+  <div class="card"><div class="muted">Listed equities</div><div class="kpi">5 stocks</div>
+    tAAPL, tMSFT, tNVDA, tTSLA, tAMZN (sample tickers). Fungible, fractional, pay dividends.</div>
+  <div class="card"><div class="muted">Land</div><div class="kpi">100 sqft</div>
+    One plot with one title deed. Owned whole, or split by the square foot.</div>
+  <div class="card"><div class="muted">Storage buildings</div><div class="kpi">5 buildings · 40 flats</div>
+    4, 6, 8, 10 and 12 flats; rent of 400–600 USDC a month per flat. Flats are individually owned, and the rent is the yield.</div>
+</div>`;
+
+const TABS = [
+{ id: "overview", label: "Overview", html: () => `
+  <h2>What this project is</h2>
+  <p>A working codebase that tokenizes the same real-world portfolio several ways, so you can compare standards on facts, not marketing. All EVM code is tested in Foundry (40 tests). The Solana side is an Anchor workspace in Rust.</p>
+  ${PORTFOLIO}
+  <h3>Every implementation shares</h3>
+  <div class="grid g2">
+    <div class="card"><b>One identity registry</b> (<code>IdentityRegistry.sol</code> / <code>Identity</code> PDA)<br>
+      KYC flag, country code, block list. Using one registry everywhere means the comparison measures the token standard, not the KYC system.</div>
+    <div class="card"><b>One cash-flow engine</b> (<code>YieldDistributor.sol</code>)<br>
+      O(1) pull-based rent and dividends. Whoever held the token when a payment arrived can claim it, even after selling. ERC-4626 is the exception: there, rent raises the share price.</div>
+  </div>
+  <h3>Standards covered</h3>
+  <table>
+    <tr><th>Standard</th><th>Status</th><th>One line</th><th>Code</th></tr>
+    <tr><td><b>ERC-7943</b> uRWA</td><td><span class="badge b-final">Final · 2026</span></td><td>Minimal compliance interface added to ERC-20, 721 or 1155</td><td><code>evm/src/erc7943/</code></td></tr>
+    <tr><td><b>ERC-3643</b> T-REX</td><td><span class="badge b-final">Final</span></td><td>Full permissioned-token framework: identity, modular compliance, agents</td><td><code>evm/src/erc3643/</code></td></tr>
+    <tr><td><b>ERC-1400</b></td><td><span class="badge b-draft">Draft, abandoned</span></td><td>Security token with partitions, documents and a controller</td><td><code>evm/src/erc1400/</code></td></tr>
+    <tr><td><b>ERC-4626 + 7540</b></td><td><span class="badge b-final">Final</span></td><td>Tokenized vault; 7540 adds asynchronous redemptions</td><td><code>evm/src/erc4626/</code></td></tr>
+    <tr><td><b>Solana Token-2022</b></td><td><span class="badge b-impl">Implemented</span></td><td>Transfer hook + permanent delegate + freeze</td><td><code>solana/programs/</code></td></tr>
+  </table>
+  <h3>Cost of one compliant transfer (measured)</h3>
+  <table>
+    <tr><th>Implementation</th><th class="num">Gas</th><th style="width:40%"></th><th>Note</th></tr>
+    ${GAS.map(([n, g, note]) => `<tr><td>${n}</td><td class="num">${g.toLocaleString()}</td>
+      <td><div class="barwrap"><div class="bar" style="width:${(g / 173794 * 100).toFixed(1)}%"></div></div></td><td class="muted">${note}</td></tr>`).join("")}
+  </table>
+  <p class="muted" style="margin-top:8px">Each figure is a transfer to a holder with zero balance, starting from cold storage. Reproduce with <code>forge test --mt test_gas -vv</code>.</p>
+`},
+
+{ id: "erc7943", label: "ERC-7943", html: () => `
+  <h2>ERC-7943: uRWA <span class="badge b-final">Final</span></h2>
+  <p>A deliberately small interface that adds compliance to any token: <code>canSend</code>, <code>canReceive</code>, <code>canTransfer</code>, <code>getFrozenTokens</code> / <code>setFrozenTokens</code> and <code>forcedTransfer</code>. It does not dictate how identity or roles work. It ships in three flavors, one each for ERC-20, ERC-721 and ERC-1155, so each asset uses the base standard that fits it.</p>
+  <h3>How the portfolio maps</h3>
+  <table>
+    <tr><th>Asset</th><th>Representation</th><th>Fit</th></tr>
+    <tr><td>5 stocks</td><td><code>URWA20</code>: one ERC-20 per stock, 18 decimals for fractional shares, dividends via <code>payYield(0, …)</code></td><td>${FIT(5)}</td></tr>
+    <tr><td>100 sqft land</td><td><code>URWA721</code>: one NFT per title; area, survey number and deed hash stored on-chain. Title frozen per token.</td><td>${FIT(5)}</td></tr>
+    <tr><td>40 flats + rent</td><td><code>URWA1155</code>: one contract, token id = building×1000+flat, supply 1 per flat. Rent paid per flat with <code>payYield(flatId, …)</code>.</td><td>${FIT(5)}</td></tr>
+  </table>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><b>Strengths</b><ul class="pros">
+      <li>Final status and a stable spec, with ERC-165 ids <code>0x3edbb4c4</code> / <code>0xbf1ef5fe</code> / <code>0x41c4fbad</code> (checked in tests)</li>
+      <li>Wallets and DeFi can call <code>canTransfer</code> before sending; it never reverts</li>
+      <li>Works with ERC-721 and ERC-1155, so each flat keeps its identity</li>
+      <li>Cheapest compliant transfer here (about 80k gas)</li>
+      <li>Partial freezes; forced transfer unfreezes exactly what it moves</li></ul></div>
+    <div class="card"><b>Weaknesses</b><ul class="cons">
+      <li>An interface, not a framework: identity, roles and rules are up to you</li>
+      <li>No standard for documents, recovery or corporate actions</li>
+      <li>Young ecosystem; most adoption claims come from its authors' companies</li></ul></div>
+  </div>
+`},
+
+{ id: "erc3643", label: "ERC-3643", html: () => `
+  <h2>ERC-3643: T-REX <span class="badge b-final">Final</span></h2>
+  <p>A complete permissioned-token framework: an identity registry (ONCHAINID claims in production), a modular compliance contract, and agents who can mint, burn, freeze, force transfers, pause and recover wallets. It is the most widely deployed security-token stack, but it is <b>ERC-20 only</b>.</p>
+  <h3>How the portfolio maps</h3>
+  <table>
+    <tr><th>Asset</th><th>Representation</th><th>Fit</th></tr>
+    <tr><td>5 stocks</td><td>One <code>T3643Token</code> per stock; country restrictions and concentration caps enforced as modules</td><td>${FIT(5)}</td></tr>
+    <tr><td>100 sqft land</td><td>Token with 0 decimals and supply 100 (1 token = 1 sqft). <code>MaxBalanceModule</code> caps any one buyer at 50 sqft.</td><td>${FIT(3)}</td></tr>
+    <tr><td>40 flats + rent</td><td>One token per building, supply = number of flats. Rent is split by units held, but a unit means "a sixth of building 2", not "flat 3".</td><td>${FIT(2)}</td></tr>
+  </table>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><b>Strengths</b><ul class="pros">
+      <li>Batteries included: compliance modules, agent roles, <code>recoveryAddress</code> for lost keys, pause</li>
+      <li>Large ecosystem of transfer agents, KYC providers and audited code</li>
+      <li>Rules are pluggable without redeploying the token</li></ul></div>
+    <div class="card"><b>Weaknesses</b><ul class="cons">
+      <li>Fungible only, so individually owned flats lose their identity</li>
+      <li>Heaviest identity setup (ONCHAINID + claim issuers)</li>
+      <li>About 112k gas per transfer with only two modules; each extra module adds a call</li></ul></div>
+  </div>
+  <p class="muted" style="margin-top:12px">This repo simplifies ONCHAINID to the shared registry; the token surface follows T-REX.</p>
+`},
+
+{ id: "erc1400", label: "ERC-1400", html: () => `
+  <h2>ERC-1400: partitioned security token <span class="badge b-draft">Draft, never finalized</span></h2>
+  <p>A family of drafts: ERC-1410 partitions, ERC-1594 issuance, ERC-1643 documents and ERC-1644 controller. Here the whole portfolio is <b>one token</b> and each asset is a partition: <code>STOCK:tAAPL</code>, <code>LAND:L1</code>, <code>BLDG:B1</code> and so on.</p>
+  <h3>How the portfolio maps</h3>
+  <table>
+    <tr><th>Asset</th><th>Representation</th><th>Fit</th></tr>
+    <tr><td>5 stocks</td><td>One partition per stock</td><td>${FIT(3)}</td></tr>
+    <tr><td>100 sqft land</td><td>Partition <code>LAND:L1</code>; 1e18 units = 1 sqft, because every partition shares one <code>decimals</code></td><td>${FIT(2)}</td></tr>
+    <tr><td>40 flats + rent</td><td>Partition per building, 1e18 units = 1 flat; rent keyed by partition</td><td>${FIT(2)}</td></tr>
+  </table>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><b>Strengths</b><ul class="pros">
+      <li>On-chain documents (prospectus, deed) with hashes, via ERC-1643</li>
+      <li>Tranches, lock-ups and share classes in one contract</li>
+      <li>ERC-1066 status codes explain why a transfer would fail (<code>0x57</code> invalid receiver, and so on)</li></ul></div>
+    <div class="card"><b>Weaknesses</b><ul class="cons">
+      <li>Draft status; the authors moved on and wallets and DeFi do not support it</li>
+      <li><code>balanceOf</code> adds shares, square feet and flats together; we disable plain <code>transfer</code></li>
+      <li>One <code>decimals</code> for every partition</li>
+      <li>Most expensive here at about 174k gas per transfer</li></ul></div>
+  </div>
+  <div class="callout">Use it only to stay compatible with an existing ERC-1400 deployment. For new builds, its useful ideas (documents, status codes) can be added on top of ERC-7943.</div>
+`},
+
+{ id: "erc4626", label: "ERC-4626 + 7540", html: () => `
+  <h2>ERC-4626 vault + ERC-7540 async redemption <span class="badge b-final">Final</span></h2>
+  <p>One vault per building. Investors deposit USDC and receive shares; the manager buys the building with the cash (<code>acquire</code>); tenants pay rent into the vault (<code>payRent</code>). Rent raises <code>totalAssets</code>, so <b>yield shows up in the share price</b>, with no claim step. Property can't be sold in one block, so exits follow ERC-7540: request, then the manager fulfils, then the investor claims.</p>
+  <h3>How the portfolio maps</h3>
+  <table>
+    <tr><th>Asset</th><th>Representation</th><th>Fit</th></tr>
+    <tr><td>5 stocks</td><td>Doesn't fit: a vault holds one asset and is not itself a stock</td><td>${FIT(1)}</td></tr>
+    <tr><td>100 sqft land</td><td>Doesn't fit: land with no income has no yield for a vault to pass on</td><td>${FIT(1)}</td></tr>
+    <tr><td>Buildings + rent</td><td><code>BuildingVault</code> ×5: pooled ownership of a building; NAV = idle cash + appraisal − reserved redemptions</td><td>${FIT(5)}</td></tr>
+  </table>
+  <div class="flow">
+    <div class="box"><b>deposit</b><br><span class="muted">USDC → shares (KYC-gated)</span></div><div class="arrow">→</div>
+    <div class="box"><b>acquire</b><br><span class="muted">cash → property value</span></div><div class="arrow">→</div>
+    <div class="box"><b>payRent</b><br><span class="muted">share price ↑</span></div><div class="arrow">→</div>
+    <div class="box"><b>requestRedeem → fulfill → redeem</b><br><span class="muted">priced at NAV on fulfil</span></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><b>Strengths</b><ul class="pros">
+      <li>Every DeFi integration already speaks ERC-4626</li>
+      <li>Yield is built in and compounds automatically</li>
+      <li>ERC-7540 models illiquid real estate honestly</li>
+      <li>Cheapest share transfer here (about 68k gas)</li></ul></div>
+    <div class="card"><b>Weaknesses</b><ul class="cons">
+      <li>Pooled exposure: an investor cannot own flat 3</li>
+      <li>NAV depends on a trusted appraisal (<code>setPropertyValue</code>)</li>
+      <li>Rent arrives in lumps, so deposits just before a rent payment capture part of it. Stream rent or time-weight deposits.</li>
+      <li>No standard freeze or forced transfer</li></ul></div>
+  </div>
+`},
+
+{ id: "solana", label: "Solana", html: () => `
+  <h2>Solana: four ways to tokenize</h2>
+  <p>Solana has no ERC process; the "standard" is whichever token program and extensions you pick. Below, the same portfolio is mapped to the four realistic options. The Rust code in <code>solana/programs/</code> implements the recommended one.</p>
+  <table>
+    <tr><th>Option</th><th>Stocks</th><th>Land</th><th>Flats + rent</th><th>Compliance</th></tr>
+    <tr><td><b>SPL Token</b> (classic)</td><td>${FIT(2)}</td><td>${FIT(2)}</td><td>${FIT(2)}</td><td>Freeze authority only; no per-transfer check. You end up wrapping every transfer in your own program.</td></tr>
+    <tr><td><b>Token-2022 + extensions</b> <span class="badge b-impl">built here</span></td><td>${FIT(5)}</td><td>${FIT(4)}</td><td>${FIT(4)}</td><td>A transfer hook runs KYC on every transfer, wallet or DEX; permanent delegate for enforcement; freeze; Scaled UI Amount for stock splits; metadata on the mint</td></tr>
+    <tr><td><b>Metaplex Core</b></td><td>${FIT(1)}</td><td>${FIT(4)}</td><td>${FIT(4)}</td><td>NFT plugins: permanent freeze and transfer delegates, a validation (oracle) plugin, one collection per building. Cheapest NFTs with the best marketplace UX, but NFTs only.</td></tr>
+    <tr><td><b>Compressed NFTs</b> (Bubblegum)</td><td>${FIT(1)}</td><td>${FIT(2)}</td><td>${FIT(2)}</td><td>Very cheap, but ownership lives in a Merkle tree and needs proofs and indexers; no transfer hook. A poor fit for regulated assets.</td></tr>
+  </table>
+
+  <h3>What the Rust programs do</h3>
+  <div class="flow">
+    <div class="box"><b>rwa_registry</b><br><span class="muted">Config, Identity PDAs (KYC), Asset records; creates each Token-2022 mint with hook + permanent delegate + freeze; issue, freeze, forced_transfer, pay_rent, claim_rent</span></div>
+    <div class="arrow">→ CPI →</div>
+    <div class="box"><b>Token-2022</b><br><span class="muted">transfer_checked</span></div>
+    <div class="arrow">→ hook →</div>
+    <div class="box"><b>rwa_transfer_hook</b><br><span class="muted">reads both wallets' Identity PDAs; skips the sender check only when the signer is the permanent delegate</span></div>
+  </div>
+  <table style="margin-top:12px">
+    <tr><th>Asset</th><th>Mint</th><th>Notes</th></tr>
+    <tr><td>5 stocks</td><td>Token-2022, 6 decimals, mint seed <code>tAAPL</code> …</td><td>Fungible; KYC on every hop, including DEX trades</td></tr>
+    <tr><td>100 sqft land</td><td>Token-2022, 0 decimals, max supply 1 (title NFT) or 100 (1 token = 1 sqft)</td><td>Cap enforced in <code>issue</code></td></tr>
+    <tr><td>40 flats</td><td>Token-2022 NFT per flat (<code>B2-F03</code>), 0 decimals, supply 1</td><td>Rent goes into a program vault; the holder of the flat NFT claims it</td></tr>
+  </table>
+  <div class="callout">The hook is a <b>separate program</b> on purpose. Solana allows a program to call itself directly, but not to be called back through another program (A → B → A). An enforcement transfer goes registry → Token-2022 → hook, which only works because the hook and registry are different programs.</div>
+`},
+
+{ id: "verdict", label: "Verdict", html: () => `
+  <h2>Which standard to use</h2>
+  <h3>Fit per asset</h3>
+  <table>
+    <tr><th></th><th>5 stocks</th><th>100 sqft land</th><th>Owned flats + rent</th><th>Status</th><th class="num">Transfer gas</th></tr>
+    <tr><td><b>ERC-7943</b> on 20 / 721 / 1155</td><td>${FIT(5)}</td><td>${FIT(5)}</td><td>${FIT(5)}</td><td>Final</td><td class="num">80–87k</td></tr>
+    <tr><td><b>ERC-3643</b></td><td>${FIT(5)}</td><td>${FIT(3)}</td><td>${FIT(2)}</td><td>Final</td><td class="num">112k</td></tr>
+    <tr><td><b>ERC-1400</b></td><td>${FIT(3)}</td><td>${FIT(2)}</td><td>${FIT(2)}</td><td>Draft</td><td class="num">174k</td></tr>
+    <tr><td><b>ERC-4626 + 7540</b></td><td>${FIT(1)}</td><td>${FIT(1)}</td><td>${FIT(4)}<span class="muted"> pooled</span></td><td>Final</td><td class="num">68k</td></tr>
+    <tr><td><b>Solana Token-2022</b></td><td>${FIT(5)}</td><td>${FIT(4)}</td><td>${FIT(4)}</td><td>Production</td><td class="num muted">fee ≈ 5,000 lamports</td></tr>
+  </table>
+
+  <h3>The ideal setup on EVM</h3>
+  <div class="grid g3">
+    <div class="card"><b>Stocks: ERC-20 + ERC-7943</b><br>The lightest stack that wallets and DeFi can understand. Switch to <b>ERC-3643</b> when your transfer agent or regulator expects T-REX tooling (claim issuers, recovery, modules).</div>
+    <div class="card"><b>Land: ERC-721 + ERC-7943</b><br>One title, one NFT, with the deed hash on-chain. To sell it by the square foot, issue a separate ERC-20 + ERC-7943 token, 1 token per sqft.</div>
+    <div class="card"><b>Flats: ERC-1155 + ERC-7943</b><br>Each flat keeps its identity and its own rent stream. For investors who want building-level exposure, wrap the flats in an <b>ERC-4626 + 7540</b> vault.</div>
+  </div>
+
+  <h3>The ideal setup on Solana</h3>
+  <div class="callout good">
+    <b>Token-2022 for everything, one transfer-hook program for compliance, one registry program for identity, enforcement and rent.</b> This is what <code>solana/programs/</code> implements.
+    <ul style="margin-top:8px">
+      <li><b>Stocks:</b> Token-2022 with transfer hook + permanent delegate + freeze authority. Add <b>Scaled UI Amount</b> for splits and reinvested dividends, and <b>metadata</b> for name and ticker.</li>
+      <li><b>Land and flats:</b> Token-2022 NFTs (0 decimals, supply 1) behind the <i>same</i> hook, so one audited code path covers every asset. Use <b>Metaplex Core</b> instead when marketplace display and collections matter more than a single compliance path.</li>
+      <li><b>Rent:</b> a program vault per stablecoin, accounted per flat. For pro-rata dividends on fungible stocks, use a snapshot plus Merkle distributor rather than per-transfer accounting.</li>
+      <li><b>Avoid</b> classic SPL Token (no per-transfer hook) and compressed NFTs (no hook, proof-based custody) for regulated assets.</li>
+    </ul>
+  </div>
+  <p class="muted">These fit scores are my judgment for this portfolio. They reflect the trade-offs shown in each tab, not a universal ranking.</p>
+`},
+];
+
+// ------------------------------------------------------------------ render
+const nav = document.getElementById("tabs");
+const panels = document.getElementById("panels");
+TABS.forEach((t, i) => {
+  if (t.id === "solana") nav.insertAdjacentHTML("beforeend", '<span class="sep"></span>');
+  if (t.id === "verdict") nav.insertAdjacentHTML("beforeend", '<span class="sep"></span>');
+  nav.insertAdjacentHTML("beforeend",
+    `<button role="tab" id="tab-${t.id}" aria-controls="p-${t.id}" data-id="${t.id}">${t.label}</button>`);
+  panels.insertAdjacentHTML("beforeend",
+    `<section role="tabpanel" id="p-${t.id}" aria-labelledby="tab-${t.id}">${t.html()}</section>`);
+});
+panels.insertAdjacentHTML("beforeend",
+  '<footer>Code: <code>evm/</code> (Foundry, Solidity 0.8.30, OpenZeppelin 5.4) and <code>solana/</code> (Anchor 0.31, Rust). Sample data only; not investment or legal advice.</footer>');
+
+function show(id) {
+  if (!TABS.some(t => t.id === id)) id = TABS[0].id;
+  document.querySelectorAll('[role="tab"]').forEach(b => b.setAttribute("aria-selected", b.dataset.id === id));
+  document.querySelectorAll('[role="tabpanel"]').forEach(p => p.classList.toggle("active", p.id === "p-" + id));
+}
+nav.addEventListener("click", e => {
+  const b = e.target.closest("button[data-id]");
+  if (b) { history.replaceState(null, "", "#" + b.dataset.id); show(b.dataset.id); }
+});
+nav.addEventListener("keydown", e => {
+  if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  const btns = [...nav.querySelectorAll("button")];
+  const i = btns.indexOf(document.activeElement);
+  const n = btns[(i + (e.key === "ArrowRight" ? 1 : btns.length - 1)) % btns.length];
+  n.focus(); n.click();
+});
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

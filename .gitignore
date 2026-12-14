@@ -1,0 +1,8 @@
+evm/out/
+evm/cache/
+evm/broadcast/
+solana/target/
+solana/node_modules/
+solana/test-ledger/
+solana/.anchor/
+.DS_Store

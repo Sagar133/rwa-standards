@@ -1,0 +1,25 @@
+[package]
+name = "rwa_transfer_hook"
+version = "0.1.0"
+description = "Token-2022 transfer hook: both sides of every transfer must be KYC-verified in rwa_registry"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "rwa_transfer_hook"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+
+[dependencies]
+anchor-lang = "0.31.1"
+anchor-spl = { version = "0.31.1", features = ["token_2022"] }
+spl-transfer-hook-interface = "0.9.0"
+spl-tlv-account-resolution = "0.9.0"
+spl-discriminator = "0.4.1"
+rwa_registry = { path = "../rwa_registry", features = ["no-entrypoint"] }
